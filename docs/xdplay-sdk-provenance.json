@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "source_repository": "9dbit/Soft-Tech",
+  "source_commit": "7d6339453a07dbcb9efa86a4810a56c9d2a1c167",
+  "source_directory": "provider-dashboard/sdk",
+  "native_baseline_commit": "b625703dec7b210fbb089a37413afc85f410c53b",
+  "game_id": "mahjong-wild",
+  "sha256": {
+    "web/assets/xdplay-sdk/game-display.mjs": "a50304dd788f13b95ba59e08a1f4309c0f61da37fa51a50d8cfee0cbdce638ed",
+    "web/assets/xdplay-sdk/currency-display.mjs": "9fad7d9c3d696acdbf52985ddcb71633f75ab53c6e445f6e68854463c6b8ec94"
+  },
+  "copy_policy": "Shared ESM files copied byte-for-byte; native-display.mjs is the independently tested native binding wrapper.",
+  "environment": "sandbox",
+  "v2_synthetic_only": true,
+  "commercial_invoice_eligible": false
+}

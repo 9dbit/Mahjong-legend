@@ -224,6 +224,8 @@ def build():
     text=replace(text,"    if(busy){skipAnimation();return;}","    if(busy){skipAnimation();return;}\n    if(window.SoftTechNavigation&&!window.SoftTechNavigation.canStart()){cancelAuto();return;}")
     text=replace(text,"  function cancelAuto(){","  window.addEventListener('playground:leave',()=>{cancelAuto();skipAnimation();});\n  function cancelAuto(){")
     # The startup now preloads exactly the ticket's manifest, then renders it.
+    from xdplay_display_runtime import apply as apply_xdplay_display
+    text=apply_xdplay_display(text)
     lines=text.splitlines()
     startup=next(i for i,line in enumerate(lines) if "Promise.all([req('/api/state')" in line)
     lines[startup]="  req('/api/state').then(async next=>{await refresh(next);mult(false);window.MahjongReels.prewarm($('board'));notice(next.migration_notice?'SESI BARU · CEK INFO':'SIAP BERMAIN');}).catch(e=>{notice('KONEKSI GAGAL. MUAT ULANG.');$('spin-btn').disabled=true;window.SoftTechNavigation?.error(e);});"

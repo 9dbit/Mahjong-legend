@@ -12,6 +12,15 @@ window.MahjongAgencyReady=(async()=>{
  }
  const response=await fetch('/api/agency/context',{signal:AbortSignal.timeout(15000),credentials:'same-origin',cache:'no-store'});
  const context=await response.json();if(!response.ok){const e=Error(context.error||'Buka game melalui website agen');e.status=response.status;throw e;}window.SoftTechNavigation.update(context);
+ try{
+  const {bindNativeDisplay}=await import('/assets/xdplay-sdk/native-display.mjs');
+  window.MahjongBindDisplay=envelope=>{
+   try{window.XDPlayDisplay=bindNativeDisplay(envelope,'mahjong-wild',window.XDPlayDisplay);}
+   catch(error){window.XDPlayDisplayBlocked=true;document.querySelectorAll('#spin-btn,#auto-btn').forEach(button=>button.disabled=true);throw error;}
+  };
+  window.MahjongBindDisplay(context);
+ }catch(error){window.XDPlayDisplayBlocked=true;document.querySelectorAll('#spin-btn,#auto-btn').forEach(button=>button.disabled=true);throw error;}
+
 })();
 // The game awaits this promise and displays its error. Keep rejected launches
 // from creating an unhandled rejection before deferred renderer scripts load.

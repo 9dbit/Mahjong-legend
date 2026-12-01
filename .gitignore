@@ -12,3 +12,7 @@ web/assets/studio-v090/game.js
 web/assets/studio-v090/release.json
 studio_ui/*.tsbuildinfo
 qa/
+
+# Synthetic native browser output.
+qa-artifacts/
+node_modules/

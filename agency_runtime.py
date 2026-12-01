@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Request, HTTPException
 from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from starlette.concurrency import run_in_threadpool
+from xdplay_display import display_fields
 from native_worker_limits import configure_native_worker_limit
 from agency_wallet import AgencyWallet, AgencyWalletError, transport_metrics
 from native_locks import operation_lock, active_lock_count
@@ -84,11 +85,11 @@ def credits(value,scale):
         ctx.prec=80
         return format(Decimal(value)/(Decimal(10)**scale),'f')
 
-def session_context(s):
+def session_context(s, display_session=None):
     expires=s.get('expires_at')
-    try: expired=bool(expires and datetime.fromisoformat(expires.replace('Z','+00:00')).timestamp()<=time.time())
+    try: expired=(expires<=int(time.time()*1000)) if type(expires) is int else bool(expires and datetime.fromisoformat(expires.replace('Z','+00:00')).timestamp()<=time.time())
     except (ValueError,TypeError): expired=False
-    return {'navigation':s.get('navigation'),'session_expires_at':expires,'session_expired':expired}
+    return {**display_fields(s if display_session is None else display_session, 'mahjong-wild'),'navigation':s.get('navigation'),'session_expires_at':expires,'session_expired':expired}
 
 @measured('session_validation')
 def actor_session(db,request):
@@ -97,7 +98,7 @@ def actor_session(db,request):
     if not re.fullmatch('[a-f0-9]{64}',raw): raise HTTPException(401,'Buka Mahjong dari website agen')
     row=db.execute('SELECT * FROM launches WHERE cookie_hash=? AND created_at>?',(hashtext(raw),time.time()-86400)).fetchone()
     if not row or not row['session_json']: raise HTTPException(401,'Sesi tidak tersedia. Buka kembali dari website agen.')
-    s=json.loads(row['session_json']);validate_redeemed(s,'mahjong-wild',os.environ['MAHJONG_AGENCY_DB_PATH']);return s,s['tenant_id']+':'+s['player_id']
+    s=json.loads(row['session_json']);validate_redeemed(s,'mahjong-wild',os.environ['MAHJONG_AGENCY_DB_PATH']);display_fields(s,'mahjong-wild');return s,s['tenant_id']+':'+s['player_id']
 
 def guard(request):
     require_play()
@@ -179,7 +180,7 @@ def _state_unlocked(db,s,actor):
     with phase('history_read'):
         last=db.execute("SELECT * FROM tickets WHERE actor=? AND state='settled' ORDER BY finished_at DESC LIMIT 1",(actor,)).fetchone()
         count=db.execute("SELECT count(*) FROM tickets WHERE actor=? AND state='settled'",(actor,)).fetchone()[0]
-    return {**session_context({**s,**b}),'game':'Mahjong Wild','version':cfg.raw['version'],'ui_version':'agency-v1','balance':credits(b['balance'],s['coin_scale']),
+    return {**session_context({**s,**b},display_session=s),'game':'Mahjong Wild','version':cfg.raw['version'],'ui_version':'agency-v1','balance_minor':str(b['balance']),'reserved_minor':str(b['reserved']),'balance':credits(b['balance'],s['coin_scale']),
       'reserved':credits(b['reserved'],s['coin_scale']),'spin_price':m['bet']['default'],'bet_options':m['bet']['options'],'max_payout_x':str(cfg.cap),'spin_count':count,
       'next_seed_commitment_sha256':sha256(bytes.fromhex(t['seed'])),'config_sha256':cfg.digest,
       'ticket':{'id':t['id'],'sequence':count+1,'status':'ready','release_id':m['release_id'],'expires_at':t['created_at']+86400,'commitment':sha256(bytes.fromhex(t['seed'])),'stake':None},
@@ -301,6 +302,7 @@ def redeem(request,token):
             except AgencyWalletError as e: raise HTTPException(e.status if e.status<500 else 503,'Launch ditolak. Buka ulang dari website agen.') from None
             validate_redeemed(s,'mahjong-wild',os.environ['MAHJONG_AGENCY_DB_PATH'])
             if s.get('game')!='mahjong-wild' or type(s.get('coin_scale')) is not int or not 0<=s['coin_scale']<=12: raise HTTPException(409,'Game/presisi wallet tidak sesuai')
+            display_fields(s,'mahjong-wild')
             db.execute('INSERT INTO launches VALUES(?,?,?,?,?) ON CONFLICT(token_hash) DO UPDATE SET session_json=excluded.session_json',(hashtext(token),rid,hashtext(cookie),json.dumps(s),time.time()))
         finally: db.close()
     response=JSONResponse({'ok':True,'mode':os.getenv('AGENCY_ENVIRONMENT','sandbox'),'coin_scale':s['coin_scale'],**session_context(s)})
