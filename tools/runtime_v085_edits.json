@@ -46,8 +46,8 @@
     },
     {
       "source":"web/index.html","target":"web/index.html",
-      "source_sha256":"c6ba2b73ecb3f2a3285adfd90b153ca57ed4058cd85f1d70ae3c11437b24a672",
-      "target_sha256":"4d4bf039f98d4b19199bc5cddf7b25df4b3f4113017c448f213fa90a84cb4861",
+      "source_sha256":"556056620a99afb3367a6c332fb027bf50d9a377a070ada43bd036c6a1cbd6ab",
+      "target_sha256":"38f6ab4f6f2d3dd77f4c0ae61b70a40b546e12562568c6e4c3f7266cc68207b9",
       "edits":[
         {"start":14,"stop":23,"insert":"  <link rel=\"stylesheet\" href=\"/assets/locked-v08/game.css?v=085\">\n  <link rel=\"stylesheet\" href=\"/assets/locked-v08/polish.css?v=085\">\n  <link rel=\"stylesheet\" href=\"/assets/approved-v082/approved.css?v=085\">\n  <script src=\"/assets/locked-v08/audio.js?v=085\" defer></script>\n  <link rel=\"stylesheet\" href=\"/assets/reel-v083/reels.css?v=085\">\n  <link rel=\"stylesheet\" href=\"/assets/portrait-v085/portrait.css?v=085\">\n  <script src=\"/assets/portrait-v085/reels.js?v=085\" defer></script>\n  <script src=\"/assets/portrait-v085/game.js?v=085\" defer></script>\n  <script src=\"/assets/approved-v082/pwa.js?v=085\" defer></script>\n<link rel=\"stylesheet\" href=\"/assets/reel-v083/splash.css?v=085\"><script src=\"/assets/reel-v083/splash.js?v=085\" defer></script></head>\n"},
         {"start":24,"stop":25,"insert":"  <main class=\"game-stage\" id=\"game-stage\" data-release=\"0.8.5\" aria-label=\"Mahjong Wild game\">\n"},
