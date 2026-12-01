@@ -29,3 +29,14 @@ def test_present_invalid_v2_is_rejected(change):
 def test_partial_metadata_does_not_downgrade():
  for key in ('currency_display','xdplay_player_id','player_fingerprint','v2_synthetic_only'):
   with pytest.raises(HTTPException):display_fields({key:session()[key]},GAME)
+
+def test_protected_operator_session_is_bound_and_projected():
+ source=session(v2_session_kind='operator-sandbox',v2_synthetic_only=False,
+  commercial_invoice_eligible=False,provider='soft-tech',core_deployment_id='core_integration',deployment_id='core_integration')
+ result=display_fields(source,GAME)['xdplay_display_session']
+ assert result['v2_session_kind']=='operator-sandbox' and result['v2_synthetic_only'] is False
+ assert result['core_deployment_id']=='core_integration' and result['commercial_invoice_eligible'] is False
+ for changes in ({'v2_session_kind':'unknown'},{'commercial_invoice_eligible':True},{'provider':'other'},
+                 {'deployment_id':'other_core'},{'v2_synthetic_only':True},{'core_deployment_id':None}):
+  with pytest.raises(HTTPException):display_fields({**source,**changes},GAME)
+ with pytest.raises(HTTPException):display_fields({'v2_session_kind':'operator-sandbox'},GAME)

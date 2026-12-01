@@ -38,6 +38,19 @@ function expiresAt(value) {
  * present metadata must never silently fall back to another denomination.
  */
 export function createGameDisplay(session, {gameId, operatorId, sessionId, clock = Date.now} = {}) {
+  return createDisplay(session, {gameId, operatorId, sessionId, clock}, false);
+}
+
+/**
+ * Pin metadata received from an authenticated Core/native operator session.
+ * This renderer is not an authentication mechanism: callers must never select
+ * this path using an envelope supplied by an untrusted browser request.
+ */
+export function createOperatorGameDisplay(session, {gameId, operatorId, sessionId, coreDeploymentId, clock = Date.now} = {}) {
+  return createDisplay(session, {gameId, operatorId, sessionId, coreDeploymentId, clock}, true);
+}
+
+function createDisplay(session, {gameId, operatorId, sessionId, coreDeploymentId, clock}, protectedOperator) {
   if (!NATIVE_GAME_IDS.includes(gameId)) fail('UNKNOWN_NATIVE_GAME');
   if (!session || typeof session !== 'object' || Array.isArray(session)) fail('SESSION_REQUIRED');
   const game = same(session.game_id, session.game, 'GAME_BINDING_MISMATCH');
@@ -49,14 +62,26 @@ export function createGameDisplay(session, {gameId, operatorId, sessionId, clock
   if (!identifier(id) || (sessionId !== undefined && sessionId !== id)) fail('SESSION_BINDING_MISMATCH');
   if (!identifier(session.xdplay_player_id) || !/^xp_[A-Za-z0-9_-]+$/.test(session.xdplay_player_id) ||
       !identifier(session.player_fingerprint) || !/^xf_[A-Za-z0-9_-]+$/.test(session.player_fingerprint)) fail('PLAYER_BINDING_REQUIRED');
-  if (session.environment !== 'sandbox' || session.v2_synthetic_only !== true) fail('SYNTHETIC_SANDBOX_REQUIRED');
+  let source;
+  if (protectedOperator) {
+    if (session.environment !== 'sandbox' || session.v2_session_kind !== 'operator-sandbox' ||
+        session.v2_synthetic_only !== false || session.commercial_invoice_eligible !== false) fail('OPERATOR_SANDBOX_REQUIRED');
+    const core = same(session.core_deployment_id, session.deployment_id, 'CORE_BINDING_MISMATCH');
+    if (session.provider !== 'soft-tech' || !identifier(core) ||
+        (coreDeploymentId !== undefined && core !== coreDeploymentId)) fail('CORE_BINDING_MISMATCH');
+    source = {environment: 'sandbox', provider: 'soft-tech', core_deployment_id: core,
+      v2_session_kind: 'operator-sandbox', v2_synthetic_only: false, commercial_invoice_eligible: false};
+  } else {
+    if (session.environment !== 'sandbox' || session.v2_synthetic_only !== true) fail('SYNTHETIC_SANDBOX_REQUIRED');
+    source = {environment: 'sandbox', v2_synthetic_only: true};
+  }
   if (session.session_expired === true || (session.status !== undefined && session.status !== 'active')) fail('SESSION_INACTIVE');
   if (!Number.isSafeInteger(session.currency_display?.version) || session.currency_display.version < 1) fail('SESSION_CURRENCY_REQUIRED');
   const currencyDisplay = {version: session.currency_display.version, ...normalizeDisplayConfig(session.currency_display)};
   const snapshot = freeze({
     session_id: id, operator_id: operator, game_id: game,
     xdplay_player_id: session.xdplay_player_id, player_fingerprint: session.player_fingerprint,
-    environment: 'sandbox', v2_synthetic_only: true,
+    ...source,
     currency: session.currency, coin_scale: coinScale,
     currency_display: currencyDisplay, expires_at: expiresAt(session.expires_at)
   });

@@ -98,7 +98,9 @@ def actor_session(db,request):
     if not re.fullmatch('[a-f0-9]{64}',raw): raise HTTPException(401,'Buka Mahjong dari website agen')
     row=db.execute('SELECT * FROM launches WHERE cookie_hash=? AND created_at>?',(hashtext(raw),time.time()-86400)).fetchone()
     if not row or not row['session_json']: raise HTTPException(401,'Sesi tidak tersedia. Buka kembali dari website agen.')
-    s=json.loads(row['session_json']);validate_redeemed(s,'mahjong-wild',os.environ['MAHJONG_AGENCY_DB_PATH']);display_fields(s,'mahjong-wild');return s,s['tenant_id']+':'+s['player_id']
+    s=json.loads(row['session_json'])
+    if s.get('v2_session_kind')=='operator-sandbox' and request.headers.get('x-xdplay-session')!=s.get('session_id'): raise HTTPException(409,'XDPLAY_SESSION_MISMATCH')
+    validate_redeemed(s,'mahjong-wild',os.environ['MAHJONG_AGENCY_DB_PATH']);display_fields(s,'mahjong-wild');return s,s['tenant_id']+':'+s['player_id']
 
 def guard(request):
     require_play()
@@ -305,7 +307,7 @@ def redeem(request,token):
             display_fields(s,'mahjong-wild')
             db.execute('INSERT INTO launches VALUES(?,?,?,?,?) ON CONFLICT(token_hash) DO UPDATE SET session_json=excluded.session_json',(hashtext(token),rid,hashtext(cookie),json.dumps(s),time.time()))
         finally: db.close()
-    response=JSONResponse({'ok':True,'mode':os.getenv('AGENCY_ENVIRONMENT','sandbox'),'coin_scale':s['coin_scale'],**session_context(s)})
+    response=JSONResponse({'ok':True,'mode':os.getenv('AGENCY_ENVIRONMENT','sandbox'),'coin_scale':s['coin_scale'],'session_id':s['session_id'],**session_context(s)})
     response.set_cookie(COOKIE,cookie,httponly=True,secure=request.url.scheme=='https' or request.headers.get('x-forwarded-proto')=='https',samesite='strict',max_age=86400)
     return response
 

@@ -1,12 +1,23 @@
 'use strict';
+const mahjongFetch=window.fetch.bind(window),mahjongSessionKey='xdplay:mahjong-wild:session-id';
+let mahjongSessionId=sessionStorage.getItem(mahjongSessionKey)||'';
+sessionStorage.removeItem('mahjongAgencyLaunch');
+window.fetch=(input,init={})=>{
+ const url=new URL(typeof input==='string'?input:input.url,location.href);
+ const protectedPath=(url.pathname.startsWith('/api/agency/')&&url.pathname!=='/api/agency/launch')||['/api/state','/api/spin','/api/last-round','/api/verify','/api/reset'].includes(url.pathname);
+ if(url.origin===location.origin&&protectedPath&&mahjongSessionId){const headers=new Headers(init.headers||(input instanceof Request?input.headers:undefined));headers.set('X-XDPLAY-Session',mahjongSessionId);init={...init,headers};}
+ return mahjongFetch(input,init);
+};
 window.SoftTechNavigation.enable();
 window.MahjongAgencyReady=(async()=>{
  const params=new URLSearchParams(location.hash.slice(1)),token=params.get('softtech_launch');
- if(token){sessionStorage.setItem('mahjongAgencyLaunch',token);params.delete('softtech_launch');history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:''));}
- const pending=sessionStorage.getItem('mahjongAgencyLaunch');
+ if(token){mahjongSessionId='';sessionStorage.removeItem(mahjongSessionKey);params.delete('softtech_launch');history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:''));}
+ const pending=token;
  if(pending){
   const r=await fetch('/api/agency/launch',{method:'POST',signal:AbortSignal.timeout(15000),credentials:'same-origin',headers:{'Content-Type':'application/json','X-ML-Request':'local-demo'},body:JSON.stringify({token:pending})});
   const d=await r.json();if(!r.ok){if(r.status<500&&r.status!==429)sessionStorage.removeItem('mahjongAgencyLaunch');const e=Error(d.error||'Launch gagal');e.status=r.status;throw e;}
+  if(typeof d.session_id!=='string'||!d.session_id)throw Error('Invalid launch session');
+  mahjongSessionId=d.session_id;sessionStorage.setItem(mahjongSessionKey,mahjongSessionId);
   window.SoftTechNavigation.update(d);
   sessionStorage.removeItem('mahjongAgencyLaunch');
  }

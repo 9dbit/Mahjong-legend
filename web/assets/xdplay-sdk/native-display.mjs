@@ -1,4 +1,4 @@
-import {createGameDisplay, decimalToMinor} from './game-display.mjs';
+import {createGameDisplay, createOperatorGameDisplay, decimalToMinor} from './game-display.mjs';
 
 // The envelope is supplied only by the native server's authenticated session.
 // Missing V2 data keeps the legacy UI; present invalid data never downgrades.
@@ -8,8 +8,10 @@ export function bindNativeDisplay(envelope, gameId, previous = null) {
     if (previous) throw Error('DISPLAY_SESSION_DISAPPEARED');
     return null;
   }
-  const renderer = createGameDisplay(envelope.xdplay_display_session, {
-    gameId, ...(previous ? {operatorId:previous.snapshot.operator_id, sessionId:previous.snapshot.session_id} : {})
+  const source = envelope.xdplay_display_session;
+  const createDisplay = source && Object.hasOwn(source, 'v2_session_kind') ? createOperatorGameDisplay : createGameDisplay;
+  const renderer = createDisplay(source, {
+    gameId, ...(previous ? {operatorId:previous.snapshot.operator_id, sessionId:previous.snapshot.session_id, coreDeploymentId:previous.snapshot.core_deployment_id} : {})
   });
   if (previous && JSON.stringify(renderer.snapshot) !== JSON.stringify(previous.snapshot)) throw Error('DISPLAY_SESSION_CHANGED');
   const formatMajor = value => {

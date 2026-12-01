@@ -25,3 +25,12 @@ test('a valid bound V2 session never downgrades or silently changes identity/con
  for(const changed of [null,{...source,operator_id:'another_operator'},{...source,currency_display:{...source.currency_display,version:2}}])assert.throws(()=>bindNativeDisplay({xdplay_display_session:changed},game,display));
  source.currency_display.display.symbol='Changed';assert.equal(display.format('1'),'Rp 100');
 });
+
+test('protected operator display binds Core and refuses downgrade or changed identity',()=>{
+ const source={...session(),provider:'soft-tech',core_deployment_id:'core_integration',v2_session_kind:'operator-sandbox',v2_synthetic_only:false,commercial_invoice_eligible:false};
+ const display=bind(source);assert.equal(display.snapshot.core_deployment_id,'core_integration');
+ assert.equal(display.snapshot.v2_synthetic_only,false);
+ for(const change of [{core_deployment_id:'other_core'},{v2_session_kind:'unknown'},{commercial_invoice_eligible:true},{v2_synthetic_only:true}])
+   assert.throws(()=>bindNativeDisplay({xdplay_display_session:{...source,...change}},game,display));
+ assert.throws(()=>bindNativeDisplay({xdplay_display_session:session()},game,display));
+});

@@ -13,7 +13,7 @@ _AMOUNT = re.compile(r"^[1-9][0-9]{0,23}$")
 def display_fields(session, game_id, now_ms=None):
     if not isinstance(session, dict):
         raise HTTPException(409, "INVALID_XDPLAY_DISPLAY_SESSION")
-    if not any(key in session for key in _MARKERS):
+    if not any(key in session for key in (*_MARKERS, "v2_session_kind")):
         return {}
     def require(value):
         if not value:
@@ -24,7 +24,15 @@ def display_fields(session, game_id, now_ms=None):
             require(type(a) is type(b) and a == b)
         return a if primary in session else b
     require(all(key in session for key in _MARKERS))
-    require(session.get("environment") == "sandbox" and session["v2_synthetic_only"] is True)
+    require(session.get("environment") == "sandbox")
+    protected = "v2_session_kind" in session
+    if protected:
+        require(session.get("v2_session_kind") == "operator-sandbox" and session["v2_synthetic_only"] is False)
+        require(session.get("commercial_invoice_eligible") is False and session.get("provider") == "soft-tech")
+        core = alias("core_deployment_id", "deployment_id")
+        require(isinstance(core, str) and _ID.fullmatch(core))
+    else:
+        require(session["v2_synthetic_only"] is True)
     require(session.get("status", "active") == "active" and session.get("session_expired") is not True)
     operator, sid, game = alias("operator_id", "tenant_id"), alias("session_id", "id"), alias("game_id", "game")
     scale = alias("coin_scale", "scale")
@@ -71,4 +79,8 @@ def display_fields(session, game_id, now_ms=None):
             "locale": config["locale"], "rounding": config["rounding"],
         },
     }
+    if protected:
+        projected.update({"provider":"soft-tech", "core_deployment_id":core,
+                          "v2_session_kind":"operator-sandbox", "v2_synthetic_only":False,
+                          "commercial_invoice_eligible":False})
     return {"xdplay_display_session": copy.deepcopy(projected)}

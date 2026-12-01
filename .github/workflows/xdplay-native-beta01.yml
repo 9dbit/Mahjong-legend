@@ -1,7 +1,7 @@
 name: XDPLAY native Beta01 display qualification
 on:
   push:
-    branches: [feat/xdplay-v2-native-beta01-20261201]
+    branches: [feat/xdplay-v2-native-beta01-20261201, feat/xdplay-operator-beta02-20261201]
   workflow_dispatch:
 permissions:
   contents: read
