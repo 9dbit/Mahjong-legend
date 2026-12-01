@@ -94,6 +94,7 @@ try{
       assert.match(await page.locator('#historyRows').innerText(),/<b>TC<\/b>/);
       assert.equal(await page.locator('#historyRows span b, #historyRows img').count(),0);await page.locator('#closeHistory').click();
      }
+     if(mode==='win')await capture(page,'winning-settled-v2');
      await page.reload();await page.waitForFunction(()=>Boolean(window.XDPlayDisplay));
      await page.locator(cfg.boot).click();await page.locator(cfg.overlay).waitFor({state:'hidden',timeout:60000});
      await page.waitForFunction(({selector,text})=>document.querySelector(selector).textContent===text,{selector:cfg.balance,text:expected.balance});
