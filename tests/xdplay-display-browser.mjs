@@ -52,7 +52,7 @@ try{
    }else{
     if(isV2)await page.waitForFunction(()=>Boolean(window.XDPlayDisplay));
     await page.locator(cfg.boot).click();await page.locator(cfg.overlay).waitFor({state:'hidden',timeout:60000});
-    await page.waitForFunction(selector=>!document.querySelector(selector).disabled,cfg.spin);
+    await page.waitForFunction(selector=>{const button=document.querySelector(selector);return !button.disabled&&!button.classList.contains('busy');},cfg.spin);
     const balance=await page.locator(cfg.balance).innerText(),stake=await page.locator(cfg.stake).innerText();
     if(isV2){assert.equal(balance,symbol+' 1.000.000');assert.equal(stake,symbol+' '+cfg.displayStake);}
     else{assert.doesNotMatch(balance,/Rp/);assert.equal(await page.evaluate(()=>Boolean(window.XDPlayDisplay)),false);}
@@ -70,7 +70,7 @@ try{
       await page.screenshot({path:fileURLToPath(new URL('winning-celebration.png',out)),fullPage:true});
       await page.locator('#celebration-continue').click();
      }
-     await page.waitForFunction(selector=>!document.querySelector(selector).disabled,cfg.spin);
+     await page.waitForFunction(selector=>{const button=document.querySelector(selector);return !button.disabled&&!button.classList.contains('busy');},cfg.spin);
     }
     const proof=await fetch(server.origin+'/__qa/proof').then(response=>response.json());
     assert.equal(proof.calls.length,2);assert.equal(proof.calls[0].action,'reserve');assert.equal(proof.calls[0].stake,cfg.originalStake);
@@ -109,5 +109,6 @@ try{
   sdk_sha256:Object.fromEntries(await Promise.all(['game-display.mjs','currency-display.mjs'].map(async name=>[name,await hash(cfg.sdk+'/'+name)]))),
   renderer:'actual-native-game',transport:'loopback fixture',results,commercial_invoice_eligible:false,live_deployment_tested:false,
  },null,2)+'\n');
+ console.log('XDPLAY_PROOF '+JSON.stringify(JSON.parse(await readFile(new URL('native-display-proof.json',out),'utf8'))));
  console.log('PASS: '+cfg.game+' actual native desktop/mobile V2 display, legacy compatibility and original settlement units.');
 }finally{await browser.close();}
