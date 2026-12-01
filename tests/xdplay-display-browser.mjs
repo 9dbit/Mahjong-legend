@@ -31,8 +31,16 @@ async function fixture(mode){
 async function stop(child){if(child.exitCode!==null)return;child.kill('SIGTERM');await Promise.race([once(child,'exit'),pause(4000)]);if(child.exitCode===null)child.kill('SIGKILL');}
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const results=[];
+async function capture(page,name){
+ await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),fullPage:true});
+ const preview=await page.screenshot({path:fileURLToPath(new URL(name+'-preview.jpg',out)),type:'jpeg',quality:68,fullPage:true});
+ const encoded=preview.toString('base64'),size=6000,chunks=Math.ceil(encoded.length/size);
+ console.log('XDPLAY_SCREENSHOT_META '+JSON.stringify({name,mime_type:'image/jpeg',sha256:createHash('sha256').update(preview).digest('hex'),bytes:preview.length,chunks}));
+ for(let index=0;index<chunks;index++)console.log('XDPLAY_SCREENSHOT_CHUNK '+name+' '+index+' '+encoded.slice(index*size,(index+1)*size));
+}
+
 const cases=[['desktop-v2','v2',{width:1440,height:1000}],['mobile-v2','v2',{width:390,height:844}],
- ...(cfg.game==='uno-luck'?[['winning-v2','win',{width:1440,height:1000}]]:[]),
+ ...(['uno-luck','mahjong-wild'].includes(cfg.game)?[['winning-v2','win',{width:1440,height:1000}]]:[]),
  ...(cfg.game==='skygate-5000'?[['symbol-v2','symbol',{width:1440,height:1000}]]:[]),
  ['desktop-legacy','legacy',{width:1440,height:1000}],['malformed-v2','malformed',{width:390,height:844}]];
 try{
@@ -67,7 +75,7 @@ try{
      assert.equal(response.status(),200,await response.text());
      if(mode==='win'&&phase===2){
       await page.waitForFunction(()=>document.querySelector('#celebration-amount').textContent==='PAYOUT Rp 5.000 · WIN +Rp 2.500');
-      await page.screenshot({path:fileURLToPath(new URL('winning-celebration.png',out)),fullPage:true});
+      await capture(page,'winning-celebration');
       await page.locator('#celebration-continue').click();
      }
      await page.waitForFunction(selector=>{const button=document.querySelector(selector);return !button.disabled&&!button.classList.contains('busy');},cfg.spin);
@@ -75,7 +83,7 @@ try{
     const proof=await fetch(server.origin+'/__qa/proof').then(response=>response.json());
     assert.equal(proof.calls.length,2);assert.equal(proof.calls[0].action,'reserve');assert.equal(proof.calls[0].stake,cfg.originalStake);
     assert.equal(proof.calls[1].action,'settle');assert.equal(proof.rounds.length,1);assert.equal(proof.rounds[0].settled,true);
-    if(mode==='win')assert.equal(proof.calls[1].payout,'50');
+    if(mode==='win'){if(cfg.game==='uno-luck')assert.equal(proof.calls[1].payout,'50');else assert.ok(BigInt(proof.calls[1].payout)>0n,'Winning fixture must settle a positive native payout');}
     if(isV2){
      const expected=await page.evaluate(proof=>({balance:window.XDPlayDisplay.format(proof.balance_minor),win:window.XDPlayDisplay.format(proof.calls[1].payout)}),proof);
      assert.equal(await page.locator(cfg.balance).innerText(),expected.balance);assert.equal(await page.locator(cfg.win).innerText(),expected.win);
@@ -94,8 +102,8 @@ try{
     results.push({name,original_stake_minor:proof.calls[0].stake,settled_payout_minor:proof.calls[1].payout,balance_minor:proof.balance_minor,
      settled_rounds:1,source:'actual native HTTP + SQLite + engine; synthetic wallet fixture',outcome_source:proof.outcome_source||'actual native engine outcome'});
    }
-   await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),fullPage:true});
-  }catch(error){await page.screenshot({path:fileURLToPath(new URL(name+'-failure.png',out)),fullPage:true});throw Error(cfg.game+' '+name+': '+error.message+'\n'+server.logs());}
+   await capture(page,name);
+  }catch(error){await capture(page,name+'-failure');throw Error(cfg.game+' '+name+': '+error.message+'\n'+server.logs());}
   finally{await page.close();await stop(server.child);}
  }
  const hash=async path=>createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex');

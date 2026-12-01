@@ -1,5 +1,6 @@
 """Loopback-only fixture: actual native server/SQLite/engine and synthetic wallet."""
-import argparse,copy,os,secrets,sys,tempfile,threading
+import argparse,copy,json,os,secrets,sys,tempfile,threading
+from decimal import Decimal
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import uvicorn
@@ -16,7 +17,31 @@ os.environ.update({'AGENCY_WALLET_MODE':'sandbox','AGENCY_ENVIRONMENT':'sandbox'
 import agency_runtime as native
 from agency_runtime import app
 outcome_source='actual native engine outcome'
-if args.mode=='win':raise SystemExit('Winning-hand fixture belongs to UNO only')
+if args.mode=='win':
+ # Test-only deterministic replay: select an actual native engine seed before
+ # the ticket commitment is exposed. Engine, transcript, wallet and UI stay real.
+ original_get_ticket=native.get_ticket
+ winning_seeds={}
+ def get_winning_ticket(db,actor):
+  ticket=original_get_ticket(db,actor)
+  if ticket['state']!='ready':return ticket
+  config=native.GameConfig(json.loads(ticket['config_json'])['math'])
+  if config.digest not in winning_seeds:
+   for attempt in range(256):
+    seed=secrets.token_hex(32)
+    outcome=native.play_round(seed,config)
+    if Decimal('1')<=Decimal(outcome['total_payout_x'])<=Decimal('20') and outcome['free_spins_played']==0 and len(outcome['events'])<=12:
+     if not native.verify_round(outcome,config)['valid']:raise RuntimeError('Winning fixture native replay failed')
+     winning_seeds[config.digest]=seed
+     break
+   else:raise RuntimeError('Cannot prepare a bounded native winning seed')
+  seed=winning_seeds[config.digest]
+  if ticket['seed']!=seed:
+   native.execute_write('autocommit_ticket_execute',db,'UPDATE tickets SET seed=? WHERE id=? AND state=?',(seed,ticket['id'],'ready'))
+   ticket=db.execute('SELECT * FROM tickets WHERE id=?',(ticket['id'],)).fetchone()
+  return ticket
+ native.get_ticket=get_winning_ticket
+ outcome_source='fixture-only replay of native-generated and verified winning seed; not RNG qualification'
 source={'provider':'soft-tech','game':'mahjong-wild','environment':'sandbox','deployment_id':'xdplay-v2-browser-core',
  'operator_id':'op_v2test_native','tenant_id':'op_v2test_native','player_id':'legacy_test_player','session_id':'session_native_browser',
  'coin_scale':0,'currency':'VCOIN','expires_at':'2099-01-01T00:00:00.000Z'}

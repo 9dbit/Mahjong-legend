@@ -23,3 +23,7 @@ The proof records actual CI HEAD, truthful source dirtiness before and after gen
 Only a successful retrieved browser proof qualifies this gate. Unit results or an unexecuted workflow do not imply browser success. These sources were reconstructed from their pinned provider baseline after a transient workspace replacement and revalidated; no claim of byte identity to the lost temporary review manifest is made.
 
 No public deployment, live callback-key change, production qualification, commercial-invoice eligibility, or real-wallet test is included.
+
+### Positive-win evidence
+
+A dedicated browser case selects a bounded winning seed by running and replay-verifying the unchanged native engine, then stores that seed before the test ticket commitment is published. The real HTTP, SQLite, settlement and UI paths process that ticket. Its evidence explicitly identifies fixture-only seed replay; it does not qualify RNG behavior. This guarantees a positive settled-win display assertion in addition to ordinary random rounds. Original PNG screenshots and source proof remain in the CI artifact; compact JPEG previews of the same native browser are emitted in chunked logs so reviewers can inspect them when the transient executor is unavailable.
