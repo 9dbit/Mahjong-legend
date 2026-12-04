@@ -3,7 +3,7 @@
 #soft-tech-splash[hidden]{display:none!important}
 #soft-tech-splash.dismissed{opacity:0;pointer-events:none}
 .soft-tech-card{width:min(100%,360px);display:flex;align-items:center;flex-direction:column;gap:20px}
-.soft-tech-logo-image{display:block;width:min(75vw,300px);height:auto;max-height:39dvh;object-fit:contain}
+.soft-tech-logo-image{display:block;width:min(75vw,300px);height:auto;max-height:39dvh;object-fit:contain;filter:none;animation:none}
 .soft-tech-logo-fallback{font:bold clamp(31px,9vw,61px)/1.1 system-ui,Arial,sans-serif;letter-spacing:.13em;color:#f2c879;text-shadow:0 0 18px #c08b32;position:relative}
 .soft-tech-caption{letter-spacing:.34em;font-size:12px;font-weight:bold;color:#c4a374}
 .soft-tech-status{font:600 11px/1.5 Arial,sans-serif;letter-spacing:.18em;color:#bfb1a1}
