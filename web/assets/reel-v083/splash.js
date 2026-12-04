@@ -15,6 +15,11 @@
   const MUSIC_TIMEOUT_MS = 10000;
   const logo = splash.querySelector('.soft-tech-logo-image');
   const fallback = splash.querySelector('.soft-tech-logo-fallback');
+  // Preserve immutable v085 HTML/hash gates. Swap the provider art at boot.
+  splash.setAttribute('aria-label', 'XDPLAY startup');
+  if (fallback) fallback.textContent = 'XDPLAY';
+  if (logo) { logo.alt = 'XDPLAY'; logo.src = '/assets/reel-v083/xdplay-logo-locked.webp'; }
+
   if (logo) { const updateLogo = () => { const ok = logo.complete && logo.naturalWidth > 0; fallback.hidden = ok; logo.hidden = !ok; }; logo.addEventListener('load', updateLogo); logo.addEventListener('error', updateLogo); if (logo.complete) updateLogo(); }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const started = performance.now();
