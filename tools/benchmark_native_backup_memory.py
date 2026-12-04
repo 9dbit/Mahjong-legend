@@ -54,9 +54,23 @@ with tempfile.TemporaryDirectory(prefix='native-memory-sizing-') as directory:
     import sys
     sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
     import native_backup
+    # A SQLite fixture can have a higher *historical* RSS during construction
+    # than the live pre-backup RSS. ru_maxrss is a process lifetime high-water
+    # mark, so subtracting the current RSS from it misattributes fixture setup
+    # memory to the backup. Sample actual RSS throughout the backup instead.
+    import threading
     before=rss_kib();baseline_peak=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss;started=time.monotonic()
-    with contextlib.redirect_stdout(open(os.devnull,'w')):
-        result=native_backup.backup_once(str(db),'uno','fixture','native')
-    peak=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    print(json.dumps({'requested_mib':args.mib,'snapshot_bytes':result['manifest']['size'],'retention':args.retention,'baseline_rss_kib':before,'baseline_peak_kib':baseline_peak,'peak_rss_kib':peak,'incremental_peak_kib':peak-before,'incremental_to_snapshot_ratio':round((peak-before)*1024/result['manifest']['size'],3),'elapsed_seconds':round(time.monotonic()-started,3),'verified':result['verified'],'retention_verified':result.get('retention',{}).get('conditional_delete_verified'),'transport':'disposable disk fixture, no external request','module':pathlib.Path(native_backup.__file__).name,'module_sha256':hashlib.sha256(pathlib.Path(native_backup.__file__).read_bytes()).hexdigest()}))
+    stop_sampling=threading.Event();sampled_peak=[before]
+    def sample_rss():
+        while not stop_sampling.wait(0.002):
+            sampled_peak[0]=max(sampled_peak[0],rss_kib())
+    sampler=threading.Thread(target=sample_rss,daemon=True)
+    sampler.start()
+    try:
+        with open(os.devnull,'w') as sink, contextlib.redirect_stdout(sink):
+            result=native_backup.backup_once(str(db),'uno','fixture','native')
+    finally:
+        stop_sampling.set();sampler.join(timeout=1)
+    peak=max(sampled_peak[0],rss_kib())
+    print(json.dumps({'requested_mib':args.mib,'snapshot_bytes':result['manifest']['size'],'retention':args.retention,'baseline_rss_kib':before,'baseline_peak_kib':baseline_peak,'peak_rss_kib':peak,'incremental_peak_kib':max(0,peak-before),'incremental_to_snapshot_ratio':round((peak-before)*1024/result['manifest']['size'],3),'elapsed_seconds':round(time.monotonic()-started,3),'verified':result['verified'],'retention_verified':result.get('retention',{}).get('conditional_delete_verified'),'transport':'disposable disk fixture, no external request','module':pathlib.Path(native_backup.__file__).name,'module_sha256':hashlib.sha256(pathlib.Path(native_backup.__file__).read_bytes()).hexdigest()}))
 
