@@ -1,4 +1,7 @@
 import json,uuid
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 from decimal import ROUND_HALF_UP
 import pytest
 from fastapi import HTTPException
@@ -10,6 +13,43 @@ def native(tmp_path,monkeypatch):
  monkeypatch.setattr(m,'wallet',lambda:object());m.init();db=m.connect()
  yield db
  db.close()
+
+def test_two_players_reserve_concurrently_and_retry_once(native, monkeypatch):
+    import time
+
+    barrier = threading.Barrier(2, timeout=5)
+    reserves, settlements = [], []
+
+    def wallet_call(action, data):
+        if action == 'reserve':
+            reserves.append(data['round_ref'])
+            barrier.wait()
+            return {'id': data['round_ref']}
+        if action == 'settle':
+            settlements.append(data['round_id'])
+            return {'ok': True}
+        assert action == 'status'
+        return {'balance': '1000', 'reserved': '0'}
+
+    monkeypatch.setattr(m, 'remote', wallet_call)
+    def player(cookie):
+        session = {'tenant_id': 'demo', 'player_id': cookie[0], 'session_id': cookie[0],
+                   'coin_scale': 0, 'game': 'mahjong-wild'}
+        digest = m.hashtext(cookie)
+        native.execute('INSERT INTO launches VALUES(?,?,?,?,?)',
+                       (digest, 'redeem-'+digest, digest, json.dumps(session), time.time()))
+        request = SimpleNamespace(cookies={m.COOKIE: cookie})
+        ticket = m.dispatch(request, 'state', {})['ticket']['id']
+        return request, {'ticket_id': ticket, 'bet': '1', 'idempotency_key': str(uuid.uuid4())}
+
+    a, b = player('a'*64), player('b'*64)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futures = [pool.submit(m.dispatch, req, 'spin', payload) for req, payload in (a, a, b)]
+        first, replay, other = [f.result(timeout=10) for f in futures]
+    assert first['round'] == replay['round']
+    assert other['ticket_id'] != first['ticket_id']
+    assert len(set(reserves)) == len(reserves) == len(settlements) == 2
+    assert set(reserves) == set(settlements)
 
 def test_precision():
  assert m.units('0.5',0,ROUND_HALF_UP)=='1'

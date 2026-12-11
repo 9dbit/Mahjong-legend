@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from decimal import Decimal, ROUND_HALF_UP, ROUND_CEILING, localcontext
 from datetime import datetime
 from pathlib import Path
+from weakref import WeakValueDictionary
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from starlette.concurrency import run_in_threadpool
@@ -21,7 +22,18 @@ from mahjong_legend.engine import GameConfig, play_round, verify_round, sha256, 
 ROOT=Path(__file__).resolve().parent
 WEB=ROOT/'web'
 COOKIE='mahjong_agency'
-LOCK=threading.RLock()
+SCHEMA_LOCK = threading.Lock()
+_lock_index = threading.Lock()
+_actor_locks = WeakValueDictionary()
+
+def actor_lock(key):
+    # Waiters retain their lock until the last request for this actor finishes.
+    with _lock_index:
+        lock = _actor_locks.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _actor_locks[key] = lock
+        return lock
 
 def wallet():
     return AgencyWallet(os.environ['AGENCY_WALLET_ORIGIN'],os.environ['AGENCY_WALLET_KEY_ID'],os.environ['AGENCY_WALLET_SECRET'],allow_local=os.getenv('AGENCY_WALLET_LOCAL_QA')=='1')
@@ -41,7 +53,7 @@ def init():
         from tools.native_backup import restore_from_remote
         path=canonical_path(os.environ['MAHJONG_AGENCY_DB_PATH'])
         restore_from_remote(path,'mahjong',requested_identity('mahjong-wild',path))
-    with LOCK:
+    with SCHEMA_LOCK:
         db=connect();db.execute('PRAGMA journal_mode=WAL')
         db.executescript('''
         CREATE TABLE IF NOT EXISTS launches(token_hash TEXT PRIMARY KEY, request_id TEXT NOT NULL, cookie_hash TEXT NOT NULL UNIQUE, session_json TEXT, created_at REAL NOT NULL);
@@ -194,13 +206,13 @@ def spin(db,s,actor,data):
 
 def recover():
     if os.getenv('AGENCY_ENVIRONMENT','sandbox')=='production': return
-    with LOCK:
-        db=connect()
-        try:
-            for row in db.execute("SELECT id FROM tickets WHERE state IN ('pending','reserved') LIMIT 20").fetchall():
+    db=connect()
+    try:
+        for row in db.execute("SELECT id,actor FROM tickets WHERE state IN ('pending','reserved') LIMIT 20").fetchall():
+            with actor_lock(row['actor']):
                 try: advance(db,row['id'])
                 except Exception: pass # Durable intent is retained, never locally refunded.
-        finally: db.close()
+    finally: db.close()
 
 def worker(stop):
     while not stop.wait(30):
@@ -253,7 +265,7 @@ async def launch(request:Request):
 def redeem(request,token):
     require_play()
     cookie=cookie_value(token,'mahjong-wild',os.environ['MAHJONG_AGENCY_DB_PATH'])
-    with LOCK:
+    with actor_lock(('redeem',hashtext(token))):
         db=connect()
         try:
             rid='mahjong-redeem-'+hashtext(token)
@@ -277,10 +289,9 @@ def health():
 
 @app.get('/api/agency/context')
 def context(request:Request):
-    with LOCK:
-        db=connect()
-        try: s,_=actor_session(db,request);return session_context(s)
-        finally: db.close()
+    db=connect()
+    try: s,_=actor_session(db,request);return session_context(s)
+    finally: db.close()
 
 @app.get('/api/audio-live')
 def audio():
@@ -295,10 +306,10 @@ async def api(request:Request,operation:str):
     return await run_in_threadpool(dispatch,request,operation,data)
 
 def dispatch(request,operation,data):
-    with LOCK:
-        db=connect()
-        try:
-            s,actor=actor_session(db,request)
+    db=connect()
+    try:
+        s,actor=actor_session(db,request)
+        with actor_lock(actor):
             if operation=='state': return state(db,s,actor)
             if operation=='spin': return spin(db,s,actor,data)
             if operation=='reset': raise HTTPException(403,'Saldo dikelola Soft Tech; reset lokal dinonaktifkan')
@@ -311,7 +322,7 @@ def dispatch(request,operation,data):
             found=next((r for r in rows if json.loads(r['outcome_json'])['round_id']==transcript.get('round_id')),None)
             if not found: raise HTTPException(404,'Ronde tidak dimiliki player')
             return verify_round(transcript,GameConfig(json.loads(found['config_json'])['math']))
-        finally: db.close()
+    finally: db.close()
 
 @app.get('/agency-navigation.js')
 def navigation_script(): return FileResponse(ROOT/'agency-navigation.js',media_type='application/javascript')
