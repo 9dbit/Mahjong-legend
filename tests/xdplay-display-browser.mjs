@@ -50,7 +50,7 @@ try{
   page.setDefaultTimeout(45000);const errors=[];page.on('pageerror',error=>errors.push(error.message));
   try{
    const rejectedLaunch=mode==='malformed'?page.waitForResponse(response=>response.url().endsWith('/api/agency/launch')&&response.request().method()==='POST'):null;
-   await page.goto(server.origin+cfg.page+'#softtech_launch='+'a'.repeat(48));
+   await page.goto(server.origin+cfg.page+'#xdplay_launch='+'a'.repeat(48));
    if(mode==='malformed'){
     assert.equal((await rejectedLaunch).status(),409);
     await page.waitForFunction(selector=>Boolean(document.querySelector(selector)?.disabled),cfg.spin);
