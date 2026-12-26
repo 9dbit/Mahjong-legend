@@ -324,6 +324,12 @@ def dispatch(request,operation,data):
             return verify_round(transcript,GameConfig(json.loads(found['config_json'])['math']))
     finally: db.close()
 
+def asset_media_type(target:Path)->str:
+    return {'.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.jpeg':'image/jpeg',
+            '.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.m4a':'audio/mp4',
+            '.wav':'audio/wav','.ogg':'audio/ogg','.json':'application/json','.webmanifest':'application/manifest+json',
+            '.ico':'image/x-icon'}.get(target.suffix.lower(),'application/octet-stream')
+
 @app.get('/agency-navigation.js')
 def navigation_script(): return FileResponse(ROOT/'agency-navigation.js',media_type='application/javascript')
 
@@ -333,7 +339,7 @@ def studio_media(name:str):
     try:target=studio.file_path(name)
     except ValueError:raise HTTPException(404,'Media tidak ditemukan') from None
     if not target.is_file():raise HTTPException(404,'Media tidak ditemukan')
-    return FileResponse(target)
+    return FileResponse(target,media_type=asset_media_type(target))
 
 @app.get('/agency-client.js')
 def client(): return FileResponse(ROOT/'agency-client.js',media_type='application/javascript')
@@ -345,4 +351,4 @@ def static(path:str):
         return HTMLResponse(html)
     target=(WEB/path).resolve()
     if not target.is_relative_to(WEB.resolve()) or not target.is_file() or not(path.startswith('assets/') or path in ('style.css','sw.js','manifest.webmanifest','favicon.ico','apple-touch-icon.png')): raise HTTPException(404,'Not found')
-    return FileResponse(target)
+    return FileResponse(target,media_type=asset_media_type(target))
