@@ -397,6 +397,7 @@ def static_page(request,path=''):
     if target.suffix=='.png': mime='image/png'
     if target.suffix=='.svg': mime='image/svg+xml'
     if target.suffix=='.m4a': mime='audio/mp4'
-    response=FileResponse(target.open('rb'),content_type=mime)
+    response=FileResponse(target.open('rb'))
+    response['Content-Type']=mime
     if path=='sw.js': response['Service-Worker-Allowed']='/'
     return response
