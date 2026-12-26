@@ -1,8 +1,8 @@
 'use strict';
 window.SoftTechNavigation.enable();
 window.MahjongAgencyReady=(async()=>{
- const params=new URLSearchParams(location.hash.slice(1)),token=params.get('softtech_launch');
- if(token){sessionStorage.setItem('mahjongAgencyLaunch',token);params.delete('softtech_launch');history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:''));}
+ const params=new URLSearchParams(location.hash.slice(1)),token=params.get('xdplay_launch')||params.get('softtech_launch');
+ if(token){sessionStorage.setItem('mahjongAgencyLaunch',token);params.delete('xdplay_launch');params.delete('softtech_launch');history.replaceState(null,'',location.pathname+location.search+(params.size?'#'+params:''));}
  const pending=sessionStorage.getItem('mahjongAgencyLaunch');
  if(pending){
   const r=await fetch('/api/agency/launch',{method:'POST',signal:AbortSignal.timeout(15000),credentials:'same-origin',headers:{'Content-Type':'application/json','X-ML-Request':'local-demo'},body:JSON.stringify({token:pending})});
