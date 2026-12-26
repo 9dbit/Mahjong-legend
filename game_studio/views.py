@@ -393,6 +393,9 @@ def static_page(request,path=''):
     if not target.is_relative_to(WEB.resolve()) or not target.is_file(): return reply({'error':'Not found'},404)
     mime=mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
     if target.suffix=='.js': mime='application/javascript'
+    if target.suffix=='.webp': mime='image/webp'
+    if target.suffix=='.png': mime='image/png'
+    if target.suffix=='.svg': mime='image/svg+xml'
     if target.suffix=='.m4a': mime='audio/mp4'
     response=FileResponse(target.open('rb'),content_type=mime)
     if path=='sw.js': response['Service-Worker-Allowed']='/'
